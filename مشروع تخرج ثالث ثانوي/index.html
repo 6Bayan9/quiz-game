@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>لعبة جغرافيا</title>
+  <style>
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: linear-gradient(180deg,#0b1020,#0f1b35);
+      color:#eef2ff;
+      display:flex;
+      justify-content:center;
+      padding:22px;
+    }
+    .app{width:min(900px,100%); display:grid; gap:14px;}
+    .top{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;}
+    .pill{
+      border:1px solid #ffffff22;
+      background:#ffffff10;
+      padding:8px 12px;
+      border-radius:999px;
+      font-size:14px;
+      color:#c7d2fe;
+      white-space:nowrap;
+    }
+    .card{border:1px solid #ffffff22; background:#ffffff10; border-radius:18px; overflow:hidden;}
+    .content{padding:16px; display:grid; gap:12px;}
+    .row{display:grid; grid-template-columns: 1fr 1fr; gap:14px;}
+    @media (max-width: 820px){ .row{grid-template-columns:1fr} }
+
+    .btn{
+      border:1px solid #ffffff22;
+      background:#ffffff12;
+      color:#eef2ff;
+      padding:10px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      font-size:14px;
+    }
+    .btn.primary{background:#6d5efc; border-color:#6d5efc;}
+    .btn:disabled{opacity:.6; cursor:not-allowed;}
+
+    .choices{display:grid; gap:10px;}
+    .choice{
+      width:100%;
+      text-align:right;
+      padding:12px;
+      border-radius:12px;
+      border:1px solid #ffffff22;
+      background:#ffffff10;
+      color:#eef2ff;
+      cursor:pointer;
+      font-size:15px;
+    }
+    .choice:hover{background:#ffffff16}
+
+    .imgBox{
+      border:1px solid #ffffff22;
+      border-radius:16px;
+      background:#071022;
+      min-height:220px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:10px;
+      overflow:hidden;
+    }
+    .imgBox img{
+      width:100%;
+      height:100%;
+      object-fit:cover;
+      border-radius:14px;
+      display:block;
+    }
+
+    .muted{color:#c7d2fe; font-size:14px; line-height:1.7}
+    .title{font-size:18px; margin:0}
+    .toast{
+      border:1px solid #ffffff22;
+      background:#00000025;
+      border-radius:14px;
+      padding:12px;
+      display:none;
+    }
+    .toast.show{display:block}
+    .ok{color:#34d399}
+    .bad{color:#fb7185}
+
+    .mapBox{
+      border:1px solid #ffffff22;
+      border-radius:16px;
+      background:#071022;
+      padding:12px;
+      display:grid;
+      gap:10px;
+    }
+    .mapGrid{display:grid; grid-template-columns: 1fr 1fr; gap:10px;}
+    .zone{
+      border:1px solid #ffffff22;
+      background:#ffffff10;
+      border-radius:14px;
+      padding:14px;
+      cursor:pointer;
+      text-align:center;
+      user-select:none;
+    }
+    .zone:hover{background:#ffffff16}
+    .hidden{display:none}
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="top">
+      <div class="pill">🌍 لعبة تعليمية تفاعلية</div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap">
+        <div class="pill" id="scorePill">النقاط: 0</div>
+        <div class="pill" id="stepPill">سؤال 1 من 5</div>
+        <div class="pill" id="nextCountryPill">الدولة التالية: —</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="content">
+
+        <!-- البداية -->
+        <section id="screenStart">
+          <h2 class="title">مستعدة ؟</h2>
+          <div class="muted">
+            اللعبة ببساطة تختبر معرفتك بالجغرافيا مع أصدقائك.<br/>
+            لكل إجابة صحيحة = <strong>10 نقاط</strong>
+          </div>
+          <button class="btn primary" id="startBtn" type="button">ابدأ</button>
+        </section>
+
+        <!-- السؤال -->
+        <section id="screenQuiz" class="hidden">
+          <div class="row">
+            <div>
+              <h2 class="title">وش هذي المدينة؟</h2>
+
+              <div class="choices" id="choices"></div>
+
+              <div class="toast" id="toast">
+                <div id="toastTitle" style="font-weight:700; margin-bottom:6px"></div>
+                <div class="muted" id="toastText"></div>
+              </div>
+
+              <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px">
+                <button class="btn" id="resetBtn" type="button">إعادة</button>
+
+                <!-- الجديد: زر يفتح تحدي الحركة بعد الصح -->
+                <button class="btn primary" id="moveBtn" type="button" disabled>تابعي للتحدي</button>
+
+                <!-- التالي للسؤال اللي بعده (خصوصًا إذا خطأ) -->
+                <button class="btn primary" id="nextBtn" type="button" disabled>التالي</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="imgBox" id="imgBox"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- الحركة -->
+        <section id="screenMove" class="hidden">
+          <h2 class="title">في أي قارة تقع المنطقة التالية ؟</h2>
+          <div class="muted" id="moveText">—</div>
+
+          <div class="mapBox">
+            <div class="mapGrid" id="mapGrid"></div>
+          </div>
+
+          <div class="toast" id="moveToast"></div>
+
+          <div style="display:flex; justify-content:flex-end; margin-top:10px">
+            <button class="btn primary" id="continueBtn" type="button" disabled>متابعة</button>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const data = [
+    { city:"باريس", country:"فرنسا", options:["باريس","مدريد","برلين","روما"], fact:"باريس تُلقّب بـ(مدينة النور)، ومن أشهر معالمها برج إيفل.", zoneAnswer:"أوروبا", image:"img/paris.jpg" },
+    { city:"طوكيو", country:"اليابان", options:["سيول","بكين","طوكيو","بانكوك"], fact:"طوكيو من أكبر المدن في العالم وتقع في شرق آسيا.", zoneAnswer:"آسيا", image:"img/tokyo.jpg" },
+    { city:"القاهرة", country:"مصر", options:["الخرطوم","القاهرة","تونس","الرباط"], fact:"القاهرة من أقدم المدن الكبرى في إفريقيا وبالقرب من نهر النيل.", zoneAnswer:"إفريقيا", image:"img/cairo.jpg" },
+    { city:"نيويورك", country:"الولايات المتحدة", options:["لوس أنجلوس","نيويورك","تورونتو","ميامي"], fact:"نيويورك تُعرف بـ(المدينة التي لا تنام).", zoneAnswer:"أمريكا الشمالية", image:"img/ newyork.jpg" },
+    { city:"سيدني", country:"أستراليا", options:["ملبورن","سيدني","أوكلاند","جاكرتا"], fact:"سيدني مشهورة بدار الأوبرا وتقع في أستراليا.", zoneAnswer:"أستراليا", image:"img/sydne.jpg" },
+  ];
+
+  const zones = ["أوروبا","آسيا","إفريقيا","أمريكا الشمالية","أمريكا الجنوبية","أستراليا"];
+
+  const screenStart = document.getElementById("screenStart");
+  const screenQuiz  = document.getElementById("screenQuiz");
+  const screenMove  = document.getElementById("screenMove");
+
+  const scorePill = document.getElementById("scorePill");
+  const stepPill  = document.getElementById("stepPill");
+  const nextCountryPill = document.getElementById("nextCountryPill");
+
+  const startBtn = document.getElementById("startBtn");
+  const choicesEl = document.getElementById("choices");
+  const imgBox = document.getElementById("imgBox");
+
+  const toast = document.getElementById("toast");
+  const toastTitle = document.getElementById("toastTitle");
+  const toastText = document.getElementById("toastText");
+
+  const nextBtn = document.getElementById("nextBtn");
+  const moveBtn = document.getElementById("moveBtn");
+  const resetBtn = document.getElementById("resetBtn");
+
+  const moveText = document.getElementById("moveText");
+  const mapGrid = document.getElementById("mapGrid");
+  const moveToast = document.getElementById("moveToast");
+  const continueBtn = document.getElementById("continueBtn");
+
+  let i = 0;
+  let score = 0;
+  let locked = false;
+  let lastAnswerWasCorrect = false;
+
+  function show(el){ el.classList.remove("hidden"); }
+  function hide(el){ el.classList.add("hidden"); }
+
+  function updateTop(){
+    scorePill.textContent = `النقاط: ${score}`;
+    stepPill.textContent = `سؤال ${Math.min(i+1, data.length)} من ${data.length}`;
+    nextCountryPill.textContent = `الدولة التالية: ${data[i]?.country ?? "—"}`;
+  }
+
+  function showImage(src, alt){
+    imgBox.innerHTML = `
+      <img src="${src}" alt="${alt}"
+           onerror="this.onerror=null; this.style.display='none'; this.parentElement.innerHTML='<div class=&quot;muted&quot;>الصورة غير موجودة ❌<br>تأكدي من المسار والاسم: <b>${src}</b></div>';">
+    `;
+  }
+
+  function renderQuiz(){
+    locked = false;
+    lastAnswerWasCorrect = false;
+
+    // أزرار التحكم
+    nextBtn.disabled = true;
+    moveBtn.disabled = true;
+
+    toast.classList.remove("show");
+    choicesEl.innerHTML = "";
+
+    const q = data[i];
+    showImage(q.image, `صورة ${q.city}`);
+
+    q.options.forEach(opt => {
+      const b = document.createElement("button");
+      b.className = "choice";
+      b.type = "button";
+      b.textContent = opt;
+      b.onclick = () => choose(opt);
+      choicesEl.appendChild(b);
+    });
+
+    updateTop();
+  }
+
+  function choose(opt){
+    if(locked) return;
+    locked = true;
+
+    const q = data[i];
+    const correct = (opt === q.city);
+    lastAnswerWasCorrect = correct;
+
+    [...choicesEl.querySelectorAll("button")].forEach(b => b.disabled = true);
+
+    toast.classList.add("show");
+
+    if(correct){
+      score += 10;
+      toastTitle.innerHTML = `<span class="ok">✅ صح! +10 نقاط</span>`;
+      toastText.textContent = `التعلّم: ${q.fact}`;
+
+      // بدل التحويل التلقائي: نخليها بزر
+      moveBtn.disabled = false;
+      nextBtn.disabled = true; // ما نخلي التالي هنا عشان ما يتجاوز التحدي بالغلط
+    }else{
+      toastTitle.innerHTML = `<span class="bad">❌ خطأ</span>`;
+      toastText.textContent = `الإجابة الصحيحة: ${q.city}`;
+
+      // الخطأ: يسمح بالانتقال للسؤال التالي
+      nextBtn.disabled = false;
+      moveBtn.disabled = true;
+    }
+
+    updateTop();
+  }
+
+  function renderMove(){
+    continueBtn.disabled = true;
+    moveToast.className = "toast";
+    moveToast.textContent = "";
+    moveToast.style.display = "none";
+
+    const q = data[i];
+    moveText.textContent = `حددي في أي قارة تقع "${q.city}"`;
+
+    mapGrid.innerHTML = "";
+    zones.forEach(z => {
+      const box = document.createElement("div");
+      box.className = "zone";
+      box.textContent = z;
+      box.onclick = () => pickZone(z);
+      mapGrid.appendChild(box);
+    });
+
+    updateTop();
+  }
+
+  function pickZone(z){
+    const q = data[i];
+    const correct = (z === q.zoneAnswer);
+
+    moveToast.style.display = "block";
+    moveToast.classList.add("show");
+
+    if(correct){
+      moveToast.innerHTML = `<strong class="ok">✅ ممتاز!</strong> فعلاً ${q.city} في ${q.zoneAnswer}.`;
+    }else{
+      moveToast.innerHTML = `<strong class="bad">❌ مو صحيح</strong>، الصحيح: ${q.zoneAnswer}.`;
+    }
+    continueBtn.disabled = false;
+  }
+
+  function next(){
+    i++;
+    if(i >= data.length){
+      hide(screenMove);
+      hide(screenQuiz);
+      show(screenStart);
+      screenStart.innerHTML = `
+        <h2 class="title">خلصتي اللعبة 🎉</h2>
+        <div class="muted">نتيجتك: <strong>${score}</strong> نقطة</div>
+        <button class="btn primary" id="againBtn" type="button">إعادة اللعب</button>
+      `;
+      document.getElementById("againBtn").onclick = () => location.reload();
+      return;
+    }
+
+    hide(screenMove);
+    show(screenQuiz);
+    renderQuiz();
+  }
+
+  // أحداث
+  startBtn.onclick = () => {
+    hide(screenStart);
+    show(screenQuiz);
+    renderQuiz();
+  };
+
+  // زر “تابعي للتحدي” (بعد الصح فقط)
+  moveBtn.onclick = () => {
+    hide(screenQuiz);
+    show(screenMove);
+    renderMove();
+  };
+
+  // زر “التالي” (بعد الخطأ)
+  nextBtn.onclick = () => {
+    // ما نخليه يروح التالي إذا ما كان آخر جواب خطأ
+    if(lastAnswerWasCorrect) return;
+    next();
+  };
+
+  continueBtn.onclick = () => next();
+
+  resetBtn.onclick = () => {
+    i = 0; score = 0;
+    hide(screenMove);
+    show(screenStart);
+    hide(screenQuiz);
+    updateTop();
+  };
+
+  updateTop();
+});
+</script>
+</body>
+</html>
